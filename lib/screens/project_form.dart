@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'package:myportofolio_mobile/models/project.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
@@ -36,7 +36,11 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
 
   // Mengirim data proyek ke Django.
   Future<void> _saveProject() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSaving) return;
+
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
 
     final authState = context.read<AuthState>();
     final apiClient = context.read<ApiClient>();
@@ -71,7 +75,38 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
       });
 
       _showSuccessDialog();
-    } on ApiException catch (e) {
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSaving = false;
+      });
+
+      if (error.statusCode == 401) {
+        context.read<AuthState>().clearSession();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Sesi berakhir. Silakan login kembali.'),
+          ),
+        );
+      } else if (error.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Kamu tidak memiliki izin menambahkan proyek.'),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Gagal menyimpan proyek: '
+              '${error.statusCode} ${error.message}',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
       if (!mounted) return;
 
       setState(() {
@@ -79,21 +114,13 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
       });
 
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Gagal menyimpan proyek: $e')));
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        _isSaving = false;
-      });
-
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $e')));
+          .showSnackBar(SnackBar(content: Text('Terjadi kesalahan: $error')));
     }
   }
 
+  // Menampilkan dialog ketika proyek berhasil disimpan.
   void _showSuccessDialog() {
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
@@ -145,29 +172,37 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
+
       drawer: LeftDrawer(
+        // Kembali ke halaman utama.
         onHomeTap: () {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(builder: (context) => const MyHomePage()),
           );
         },
-        onAddProjectTap: () {
-          Navigator.pop(context);
-        },
+
+        // Form Project sedang aktif, cukup tutup Drawer.
+        onAddProjectTap: () {},
+
+        // Membuka daftar Experience.
         onExperienceTap: () {
           Navigator.pushReplacement(
             context,
-            MaterialPageRoute(builder: (context) => const ExperienceFormPage()),
+            MaterialPageRoute(
+              builder: (context) => const ExperienceListScreen(),
+            ),
           );
         },
       ),
+
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // NAMA PROYEK
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
@@ -185,10 +220,13 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Nama proyek tidak boleh kosong!';
                     }
+
                     return null;
                   },
                 ),
               ),
+
+              // DESKRIPSI
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
@@ -207,10 +245,13 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     if (value == null || value.trim().isEmpty) {
                       return 'Deskripsi proyek tidak boleh kosong!';
                     }
+
                     return null;
                   },
                 ),
               ),
+
+              // KATEGORI
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: DropdownButtonFormField<String>(
@@ -234,6 +275,8 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                   },
                 ),
               ),
+
+              // TEKNOLOGI
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
@@ -249,6 +292,8 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                   },
                 ),
               ),
+
+              // URL PROYEK
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
@@ -264,6 +309,8 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                   },
                 ),
               ),
+
+              // SAVE BUTTON
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(

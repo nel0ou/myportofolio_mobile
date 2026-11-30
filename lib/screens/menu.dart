@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:myportofolio_mobile/screens/project_form.dart';
-import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
@@ -38,12 +38,13 @@ class MyHomePage extends StatelessWidget {
 
     if (!context.mounted) return;
 
-    Navigator.push(
+    await Navigator.push<void>(
       context,
       MaterialPageRoute(builder: (context) => const ProjectFormPage()),
     );
   }
 
+  // Mengatur aksi setiap kartu pada halaman utama.
   void _handleMenuTap(BuildContext context, ItemHomepage item) {
     if (item.name == 'Lihat Proyek') {
       Navigator.push(
@@ -55,13 +56,14 @@ class MyHomePage extends StatelessWidget {
     } else if (item.name == 'Pengalaman') {
       Navigator.push(
         context,
-        MaterialPageRoute(builder: (context) => const ExperienceFormPage()),
+        MaterialPageRoute(builder: (context) => const ExperienceListScreen()),
       );
     } else if (item.name == 'Logout') {
       _handleLogout(context);
     }
   }
 
+  // Melakukan logout.
   Future<void> _handleLogout(BuildContext context) async {
     final authState = context.read<AuthState>();
 
@@ -98,22 +100,27 @@ class MyHomePage extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
+
       drawer: LeftDrawer(
-        onHomeTap: () {
-          Navigator.pop(context);
-        },
+        // Home sudah aktif, cukup tutup Drawer.
+        onHomeTap: () {},
+
+        // Membuka form Project setelah login.
         onAddProjectTap: () {
-          Navigator.pop(context);
           _openProjectForm(context);
         },
+
+        // Membuka daftar Experience tanpa login.
         onExperienceTap: () {
-          Navigator.pop(context);
           Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const ExperienceFormPage()),
+            MaterialPageRoute(
+              builder: (context) => const ExperienceListScreen(),
+            ),
           );
         },
       ),
+
       body: SingleChildScrollView(
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -132,13 +139,17 @@ class MyHomePage extends StatelessWidget {
                   ),
                 ],
               ),
+
               const SizedBox(height: 32),
+
               const Text(
                 'Selamat datang di MyPortfolio Mobile!',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
               ),
+
               const SizedBox(height: 24),
+
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -161,6 +172,7 @@ class MyHomePage extends StatelessWidget {
   }
 }
 
+// Kartu informasi identitas.
 class InfoCard extends StatelessWidget {
   final String title;
   final String content;

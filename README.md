@@ -361,3 +361,47 @@ Dengan demikian, ChatGPT digunakan sebagai pendamping belajar dan debugging, sed
 
 ### 4. Bukti Penggunaan AI
 https://chatgpt.com/share/6b039daa-d8fc-83ec-a44d-f71c799db5f5
+
+### Tugas 9
+
+#### Pertanyaan Reflektif
+1. Mengapa kita menggunakan @JsonSerializable(fieldRename: FieldRename.snake) dan @JsonKey(includeToJson: false) alih-alih mengirim objek Map<String, dynamic> mentah langsung dari widget? Jelaskan satu bug yang dicegah atau dapat dicegah oleh pendekatan ini pada model bagianmu.
+
+Penggunaan @JsonSerializable(fieldRename: FieldRename.snake) membuat proses konversi antara objek Dart dan JSON menjadi konsisten dan terpusat pada model. Properti Dart dapat menggunakan penamaan camelCase, sedangkan serializer Django menggunakan snake_case. Sebagai contoh, properti startedAt pada model Experience dipetakan menjadi field JSON started_at. Dengan demikian, widget tidak perlu membuat Map<String, dynamic> secara manual setiap kali mengirim data.
+
+@JsonKey(includeToJson: false) digunakan untuk mengecualikan field yang tidak boleh dikirim oleh aplikasi. Pada model Experience, id dibuat otomatis oleh Django karena merupakan UUID primary key. Field star_count dan is_starred juga bersifat read-only karena nilainya dihitung atau ditentukan oleh backend. Ketiganya tetap dapat dibaca dari response JSON, tetapi tidak disertakan ketika model diubah menjadi JSON untuk POST.
+
+Pendekatan ini mencegah bug seperti salah menulis nama field menjadi startedAt alih-alih started_at, atau mengirim id buatan aplikasi yang bertentangan dengan ID yang seharusnya dibuat server. Model yang terstruktur juga membuat perubahan format JSON lebih mudah dirawat karena aturan serialisasi berada di satu tempat.
+
+2. Mengapa Future yang diteruskan ke FutureBuilder harus diinisialisasi di dalam initState() alih-alih langsung di dalam build(), dan mengapa ApiClient sebaiknya melempar ApiException daripada mengembalikan null pada respons HTTP non-2xx?
+
+Future yang diberikan kepada FutureBuilder sebaiknya dibuat di initState() agar request API tidak dibuat ulang setiap kali build() dipanggil. Flutter dapat memanggil build() berkali-kali, misalnya ketika state berubah atau widget parent dibangun ulang. Jika Future dibuat langsung di dalam build(), request GET berpotensi dijalankan berulang kali, sehingga menyebabkan pemanggilan API yang tidak diperlukan dan tampilan loading yang berulang.
+
+Pada aplikasi ini, Future daftar Experience diinisialisasi di initState() dan disimpan dalam _experiencesFuture. Ketika pengguna melakukan refresh, aplikasi secara eksplisit membuat Future baru melalui _reload().
+
+ApiClient melempar ApiException ketika status HTTP tidak termasuk rentang sukses 2xx. Exception tersebut membawa status code dan pesan response sehingga widget dapat membedakan kesalahan, misalnya 401 (belum terautentikasi atau token tidak valid), 403 (tidak memiliki izin), dan kesalahan request lainnya. Jika kegagalan hanya dikembalikan sebagai null, penyebab kegagalan menjadi tidak jelas dan widget dapat keliru menganggap kegagalan request sebagai daftar kosong atau data yang memang tidak tersedia. Dengan ApiException, kondisi sukses, data kosong, dan request gagal dapat ditangani secara terpisah.
+
+3. Bandingkan SessionAuthentication milik Django (dari Tutorial 04/07) dengan TokenAuthentication milik DRF (dari Tutorial 10). Mengapa myportfolio_mobile menggunakan TokenAuthentication sementara SessionAuthentication tetap diaktifkan pada backend Django?
+
+SessionAuthentication mengandalkan session yang dikelola Django dan umumnya menggunakan cookie browser untuk mengenali pengguna yang telah login. Mekanisme ini sesuai untuk interaksi melalui website Django yang menggunakan session browser.
+
+TokenAuthentication menggunakan token yang diperoleh setelah login. Client mengirim token tersebut pada setiap request yang membutuhkan autentikasi melalui header Authorization: Token <key>. Pola ini sesuai untuk aplikasi Flutter karena aplikasi mobile berkomunikasi dengan backend melalui HTTP API dan dapat menyimpan token pada AuthState untuk digunakan pada request berikutnya.
+
+myportfolio_mobile menggunakan TokenAuthentication agar request POST yang dilindungi dapat menyertakan kredensial secara eksplisit pada header. Sementara itu, SessionAuthentication tetap diaktifkan pada backend agar mekanisme session Django tetap dapat digunakan oleh website atau antarmuka berbasis browser, termasuk alur yang memerlukan session seperti Django Admin. Dengan demikian, kedua metode dapat mendukung jenis client yang berbeda.
+
+4. Jelaskan peran job build (very_good_workflows) dan build_apk dalam pipeline .github/workflows/main.yaml milikmu (termasuk pemeriksaan apa saja yang dijalankan very_good_workflows di balik layar). Mengapa berkas *.g.dart dimasukkan ke .gitignore meskipun CI membutuhkannya untuk menganalisis dan membangun aplikasi?
+
+Job build menggunakan reusable workflow flutter_package.yml dari VeryGoodOpenSource/very_good_workflows. Workflow tersebut menyiapkan Flutter, mengambil dependencies, menjalankan perintah setup yang dikonfigurasi, memeriksa format kode, menjalankan flutter analyze, dan menjalankan test menggunakan very_good test. Proses test juga mengumpulkan laporan code coverage. Pada konfigurasi proyek ini, build_runner dijalankan pada tahap setup agar file hasil serialisasi tersedia sebelum pemeriksaan format, analisis, dan test. File *.g.dart dikecualikan dari perhitungan coverage dan minimum coverage disetel ke 0. Fitur Bloc Lint dan Cognitive Complexity tersedia pada reusable workflow, tetapi tidak diaktifkan pada konfigurasi proyek ini.
+
+Job build_apk bergantung pada keberhasilan job build. Setelah checkout dan menyiapkan Flutter, job ini memasang dependencies, menjalankan build_runner, lalu menjalankan flutter build apk --release. File APK hasil build diunggah sebagai artifact bernama app-release-apk, sehingga dapat diunduh melalui halaman hasil workflow GitHub Actions.
+
+Berkas *.g.dart dimasukkan ke .gitignore karena merupakan kode hasil generate dari anotasi json_serializable, bukan file sumber yang diedit secara manual. Menyimpan file generated di repository dapat menimbulkan duplikasi dan perubahan yang tidak perlu ketika model diperbarui. CI tetap dapat menganalisis dan membangun aplikasi karena workflow menjalankan dart run build_runner build --delete-conflicting-outputs setelah dependencies dipasang. Dengan demikian, file generated dibuat kembali pada lingkungan CI sebelum digunakan.
+
+## AI Disclosure Assignment 9
+Dalam pengerjaan Assignment 9, saya menggunakan ChatGPT sebagai alat bantu belajar, peninjauan kode, debugging, dan penyusunan dokumentasi. Saya memberikan konteks berupa ketentuan tugas dan rubrik penilaian, struktur folder Flutter, potongan kode yang sudah saya implementasikan, serta model dan serializer Experience dari backend Django. Dengan konteks tersebut, saya meminta bantuan untuk memeriksa kesesuaian implementasi terhadap spesifikasi tugas, bukan membuat proyek baru dari awal.Bantuan AI digunakan pada beberapa bagian berikut: Memahami integrasi Flutter dengan Django REST Framework melalui ApiClient, termasuk request GET, GET detail, POST, dan header token.Meninjau model Experience agar field Dart sesuai dengan ExperienceSerializer, termasuk pemetaan startedAt ke started_at serta pengecualian field id, star_count, dan is_starred dari proses toJson().
+Meninjau alur autentikasi melalui AuthState, ensureLoggedIn(context), penanganan status 401 dan 403, serta logout.Memperbaiki alur navigasi agar daftar Experience dapat dibaca secara publik dan formulir penambahan Experience memerlukan login.Menyusun instruksi build_runner, API_BASE_URL, penjelasan workflow GitHub Actions, pertanyaan reflektif, dan dokumentasi README.
+
+## Bukti Penggunaan AI
+https://chatgpt.com/share/6b0da821-453c-83ec-bdd9-b28ea685f1d2
+
+

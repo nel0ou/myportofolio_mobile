@@ -4,6 +4,21 @@ import 'package:provider/provider.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 
+Future<bool> ensureLoggedIn(BuildContext context) async {
+  final authState = context.read<AuthState>();
+
+  if (authState.isLoggedIn) {
+    return true;
+  }
+
+  final result = await Navigator.push<bool>(
+    context,
+    MaterialPageRoute(builder: (context) => const LoginScreen()),
+  );
+
+  return result == true && authState.isLoggedIn;
+}
+
 class AuthGuard extends StatelessWidget {
   const AuthGuard({required this.child, super.key});
 
@@ -17,6 +32,16 @@ class AuthGuard extends StatelessWidget {
       return child;
     }
 
-    return LoginScreen();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Authentication Required')),
+      body: Center(
+        child: ElevatedButton(
+          onPressed: () async {
+            await ensureLoggedIn(context);
+          },
+          child: const Text('Login'),
+        ),
+      ),
+    );
   }
 }

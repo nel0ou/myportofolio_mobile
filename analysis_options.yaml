@@ -15,11 +15,10 @@ analyzer:
     - macos/**
     - linux/**
     - "**/*.g.dart"
+  errors:
+    deprecated_member_use: ignore
 
 linter:
   rules:
     # avoid_print: false
     # prefer_single_quotes: true
-analyzer:
-  errors:
-    deprecated_member_use: ignore
